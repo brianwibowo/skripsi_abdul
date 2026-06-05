@@ -1,0 +1,36 @@
+PANDUAN RETRAINING MODEL DENGAN EPOCH LEBIH BANYAK
+==================================================
+
+Dosen pembimbing menyarankan untuk menambah jumlah epoch. Saat ini model kamu dilatih selama 10 epoch dan sudah mendapatkan akurasi yang sangat tinggi (98.60% di data test). Menambah epoch (misalnya menjadi 20 atau 30) bisa membuktikan apakah model masih bisa belajar lebih baik lagi atau sudah mentok (konvergen).
+
+Karena kamu tidak ingin file notebook asli diubah oleh AI, berikut adalah langkah-langkah manual yang bisa kamu ikuti di Kaggle:
+
+1. BUKA NOTEBOOK DI KAGGLE
+   Buka file notebook `skripsi-abdul-v2-split.ipynb` milikmu di platform Kaggle dan klik "Edit".
+
+2. CARI BAGIAN KONFIGURASI
+   Scroll ke bawah sampai kamu menemukan cell kode dengan judul:
+   "BAGIAN 2: KONFIGURASI"
+
+3. UBAH JUMLAH EPOCH
+   Di dalam cell tersebut, cari baris kode ini:
+   `NUM_EPOCHS = 10`
+   
+   Ubah angkanya menjadi lebih besar sesuai saran dosen, misalnya:
+   `NUM_EPOCHS = 20` 
+   atau
+   `NUM_EPOCHS = 30`
+
+4. JALANKAN ULANG TRAINING
+   Setelah angkanya diubah, jalankan ulang semua kode dari awal sampai akhir.
+   Caranya: Klik menu "Run" di atas, lalu pilih "Run All".
+
+5. TUNGGU PROSES SELESAI & DOWNLOAD HASILNYA
+   Training akan memakan waktu lebih lama karena epochnya bertambah.
+   Jika sudah selesai, perhatikan grafik loss dan akurasinya di "BAGIAN 6: EVALUASI METRIK". 
+   - Jika garis 'Val Loss' makin turun atau stabil, berarti bagus.
+   - Jika garis 'Val Loss' malah naik drastis tapi 'Train Loss' turun, itu artinya "Overfitting" (model menghafal data train tapi jelek di data baru). Jika ini terjadi, laporkan ke dosen bahwa 10 epoch sebenarnya sudah optimal.
+
+6. UPDATE WEB UJI
+   Jika model yang baru ternyata lebih bagus, jangan lupa convert lagi ke `.onnx` dan pastikan mendownload file `mobilevit_skripsi.onnx` yang baru. 
+   Lalu, upload atau timpa file `.onnx` yang lama di VPS dengan file yang baru ini supaya web ujimu memakai model yang sudah di-retrain.

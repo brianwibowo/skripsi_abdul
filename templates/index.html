@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Klasifikasi Sel Darah | MobileViT v2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        .upload-zone {
+            border: 2px dashed #cbd5e0;
+            transition: all 0.3s ease;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #4f46e5;
+            background-color: #eef2ff;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+
+    <div class="glass-panel w-full max-w-4xl rounded-2xl p-8 flex flex-col md:flex-row gap-8">
+        
+        <!-- Bagian Kiri: Upload -->
+        <div class="w-full md:w-1/2 space-y-6">
+            <div class="text-center md:text-left">
+                <h1 class="text-3xl font-bold text-gray-800">Cek Sel Darah 🩸</h1>
+                <p class="text-gray-500 mt-2">Upload citra mikroskopis sel darah tepi untuk diklasifikasikan oleh AI (MobileViT v2).</p>
+            </div>
+
+            <div id="drop-zone" class="upload-zone rounded-xl p-10 flex flex-col items-center justify-center cursor-pointer text-center h-64 relative">
+                <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/*">
+                
+                <div id="upload-placeholder" class="pointer-events-none">
+                    <svg class="w-12 h-12 text-indigo-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    <p class="text-sm font-semibold text-gray-600">Klik atau Drag gambar ke sini</p>
+                    <p class="text-xs text-gray-400 mt-1">Format: JPG, PNG</p>
+                </div>
+                
+                <img id="preview-img" class="hidden max-h-full max-w-full rounded-lg shadow-md object-contain" />
+            </div>
+
+            <button id="btn-predict" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 shadow-lg transform hover:-translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed">
+                🔍 Analisis Sekarang
+            </button>
+        </div>
+
+        <!-- Bagian Kanan: Hasil -->
+        <div class="w-full md:w-1/2 border-l border-gray-200 md:pl-8 flex flex-col justify-center">
+            
+            <div id="result-container" class="hidden space-y-6 animate-fade-in-up">
+                <div>
+                    <h2 class="text-sm uppercase tracking-wide text-gray-400 font-semibold mb-1">Hasil Prediksi</h2>
+                    <div class="flex items-center gap-3">
+                        <div class="text-4xl font-bold text-gray-800" id="result-class">-</div>
+                        <span class="px-3 py-1 bg-green-100 text-green-800 text-xs font-bold rounded-full" id="result-badge">High Confidence</span>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-500">Confidence Score</span>
+                        <span class="text-lg font-bold text-indigo-600" id="result-conf">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                        <div id="conf-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-600 mb-3">Detail Probabilitas:</h3>
+                    <div class="relative h-48 w-full">
+                        <canvas id="probChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- State Awal / Loading -->
+            <div id="initial-state" class="text-center text-gray-400 py-12">
+                <svg class="w-16 h-16 mx-auto mb-4 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                <p>Hasil analisis akan muncul di sini</p>
+            </div>
+            
+            <div id="loading-state" class="hidden text-center py-12">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+                <p class="text-gray-600 animate-pulse">Sedang menganalisis...</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const previewImg = document.getElementById('preview-img');
+        const uploadPlaceholder = document.getElementById('upload-placeholder');
+        const btnPredict = document.getElementById('btn-predict');
+        
+        const resultContainer = document.getElementById('result-container');
+        const initialState = document.getElementById('initial-state');
+        const loadingState = document.getElementById('loading-state');
+        
+        let chartInstance = null;
+
+        // Handle File Select
+        fileInput.addEventListener('change', function(e) {
+            handleFiles(this.files);
+        });
+
+        // Drag & Drop
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                const file = files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    previewImg.classList.remove('hidden');
+                    uploadPlaceholder.classList.add('hidden');
+                    fileInput.files = files; // Sync input
+                }
+                reader.readAsDataURL(file);
+                
+                // Reset UI
+                resultContainer.classList.add('hidden');
+                initialState.classList.remove('hidden');
+            }
+        }
+
+        // Predict Button
+        btnPredict.addEventListener('click', async () => {
+            if (!fileInput.files[0]) return alert("Pilih gambar dulu!");
+
+            // UI Loading
+            initialState.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            btnPredict.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(data);
+                } else {
+                    alert('Error: ' + data.error);
+                    initialState.classList.remove('hidden');
+                }
+            } catch (err) {
+                alert('Gagal koneksi ke server.');
+                initialState.classList.remove('hidden');
+            } finally {
+                loadingState.classList.add('hidden');
+                btnPredict.disabled = false;
+            }
+        });
+
+        function showResult(data) {
+            // Populate Data
+            document.getElementById('result-class').innerText = data.class;
+            document.getElementById('result-conf').innerText = data.confidence;
+            document.getElementById('conf-bar').style.width = data.confidence;
+            
+            // Badge Color based on score
+            const badge = document.getElementById('result-badge');
+            if(data.confidence_score > 0.8) {
+                badge.className = "px-3 py-1 bg-green-100 text-green-800 text-xs font-bold rounded-full";
+                badge.innerText = "Sangat Yakin";
+            } else if(data.confidence_score > 0.5) {
+                badge.className = "px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full";
+                badge.innerText = "Cukup Yakin";
+            } else {
+                badge.className = "px-3 py-1 bg-red-100 text-red-800 text-xs font-bold rounded-full";
+                badge.innerText = "Ragu-ragu";
+            }
+
+            // Chart JS
+            const ctx = document.getElementById('probChart').getContext('2d');
+            
+            // Sort probabilities
+            const sorted = Object.entries(data.all_probs).sort((a,b) => b[1] - a[1]).slice(0, 5); // Top 5
+            
+            if(chartInstance) chartInstance.destroy();
+            
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sorted.map(x => x[0]),
+                    datasets: [{
+                        label: 'Probabilitas',
+                        data: sorted.map(x => x[1]),
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, display: false },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // Show Container
+            resultContainer.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
